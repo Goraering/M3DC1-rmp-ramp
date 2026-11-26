@@ -6273,7 +6273,20 @@ subroutine ludefphi_n(itri)
      else if(ieq(k).eq.bf_i .and. imp_bf.eq.1) then
         call bf_equation_nolin(mu79,q4)
      end if
-    
+
+     ! Induction by the time-varying external field (see ludef_t.f90):
+     ! -ext_dscale times the time-derivative operators b1psi() and b2b()
+     ! acting on the unscaled psi_ext and I_ext
+     if(ext_dscale.ne.0. .and. izone.ne.ZONE_VACUUM .and. .not.surface_int) then
+        if(ieq(k).eq.psi_i) then
+           call eval_ops(itri, psi_ext, tm79, rfac)
+           q4 = q4 - ext_dscale*intx3(mu79(:,:,OP_GS),ri2_79,tm79(:,OP_1))
+        else if(ieq(k).eq.bz_i .and. numvar.ge.2) then
+           call eval_ops(itri, bz_ext, tm79, rfac)
+           q4 = q4 - ext_dscale*intx3(mu79(:,:,OP_1),ri2_79,tm79(:,OP_1))
+        end if
+     end if
+
      ! If electron pressure equation is not included,
      ! terms that should multiply pe will instead multiply p
      ! so we multiply these terms my pefac

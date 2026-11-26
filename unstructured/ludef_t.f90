@@ -5370,13 +5370,14 @@ subroutine ludefphi_n(itri)
   use time_step
   use model
   use boundary_conditions
+  use metricterms_new, only: b1psi, b2b
 
   implicit none
 
   integer, intent(in) :: itri
 
   integer :: i, j, k, izone
-  
+
   vectype, dimension(dofs_per_element,dofs_per_element,num_fields) :: ss, dd
   vectype, dimension(dofs_per_element,dofs_per_element) :: r_bf, q_bf
   vectype, dimension(dofs_per_element) :: q4
@@ -5521,7 +5522,24 @@ subroutine ludefphi_n(itri)
      else if(ieq(k).eq.bf_i .and. imp_bf.eq.1) then
         call bf_equation_nolin(mu79,q4)
      end if
-    
+
+     ! Induction by the time-varying external field.  With B = B_plasma +
+     ! ext_scale(t)*B_ext, Faraday's law for the plasma part gains
+     !   -d(ext_scale)/dt * psi_ext  in the flux equation, and
+     !   -d(ext_scale)/dt * I_ext    in the axial field equation,
+     ! which over one step is -ext_dscale times the time-derivative operator
+     ! acting on the unscaled external field.  (The electron mass part of that
+     ! operator acts on J_ext, which is zero for a vacuum field.)
+     if(ext_dscale.ne.0. .and. izone.ne.ZONE_VACUUM .and. .not.surface_int) then
+        if(ieq(k).eq.psi_i) then
+           call eval_ops(itri, psi_ext, tm79, rfac)
+           q4 = q4 - ext_dscale*b1psi(mu79,tm79)
+        else if(ieq(k).eq.bz_i .and. numvar.ge.2) then
+           call eval_ops(itri, bz_ext, tm79, rfac)
+           q4 = q4 - ext_dscale*b2b(mu79,tm79)
+        end if
+     end if
+
      ! If electron pressure equation is not included,
      ! terms that should multiply pe will instead multiply p
      ! so we multiply these terms my pefac

@@ -966,7 +966,7 @@ subroutine output_regions(group_id, error)
 
 end subroutine output_regions
 
-subroutine write_field(group_id, name, f, nelms, error, isreal)
+subroutine write_field(group_id, name, f, nelms, error, isreal, scale)
   use hdf5
   use basic
   use element
@@ -980,6 +980,7 @@ subroutine write_field(group_id, name, f, nelms, error, isreal)
   integer, intent(in) :: nelms
   integer, intent(out) :: error
   logical, intent(in), optional :: isreal
+  real, intent(in), optional :: scale    ! factor applied to the written field
 
   vectype, dimension(coeffs_per_element,nelms) :: dum
   integer :: i
@@ -998,6 +999,7 @@ subroutine write_field(group_id, name, f, nelms, error, isreal)
   do i=1, nelms
      call calcavector(i, f, dum(:,i))
   end do
+  if(present(scale)) dum = dum*scale
   call output_field(group_id, name, real(dum), coeffs_per_element, &
        nelms, error)
 #ifdef USECOMPLEX
@@ -1070,7 +1072,7 @@ subroutine output_fields(time_group_id, equilibrium, error)
      do i=1, nelms
         call calcavector(i, psi_ext, dum2(:,i))
      end do
-     dum = dum + dum2
+     dum = dum + ext_scale*dum2
      deallocate(dum2)
   end if
   call output_field(group_id, "psi", real(dum), coeffs_per_element, &
@@ -1106,7 +1108,7 @@ subroutine output_fields(time_group_id, equilibrium, error)
      do i=1, nelms
         call calcavector(i, bz_ext, dum2(:,i))
      end do
-     dum = dum + dum2
+     dum = dum + ext_scale*dum2
      deallocate(dum2)
   end if
   call output_field(group_id, "I", real(dum), coeffs_per_element, &
@@ -1133,7 +1135,7 @@ subroutine output_fields(time_group_id, equilibrium, error)
         do i=1, nelms
            call calcavector(i, bf_ext, dum2(:,i))
         end do
-        dum = dum + dum2
+        dum = dum + ext_scale*dum2
         deallocate(dum2)
      end if
      call output_field(group_id, "f", real(dum), coeffs_per_element, &
@@ -1161,7 +1163,7 @@ subroutine output_fields(time_group_id, equilibrium, error)
         do i=1, nelms
            call calcavector(i, bfp_ext, dum2(:,i))
         end do
-        dum = dum + dum2
+        dum = dum + ext_scale*dum2
         deallocate(dum2)
      end if
      call output_field(group_id, "fp", real(dum), coeffs_per_element, &
@@ -1224,11 +1226,12 @@ subroutine output_fields(time_group_id, equilibrium, error)
   end if
 #endif
 
-  if(use_external_fields) then 
-     call write_field(group_id, "psi_ext", psi_ext, nelms, error)
-     call write_field(group_id, "I_ext", bz_ext, nelms, error)    
-     call write_field(group_id, "f_ext", bf_ext, nelms, error)
-     call write_field(group_id, "fp_ext", bfp_ext, nelms, error)
+  ! written as applied at this time, so that total = plasma + ext in each slice
+  if(use_external_fields) then
+     call write_field(group_id, "psi_ext", psi_ext, nelms, error, scale=ext_scale)
+     call write_field(group_id, "I_ext", bz_ext, nelms, error, scale=ext_scale)
+     call write_field(group_id, "f_ext", bf_ext, nelms, error, scale=ext_scale)
+     call write_field(group_id, "fp_ext", bfp_ext, nelms, error, scale=ext_scale)
   endif
 
   if(ikprad.ne.0) then

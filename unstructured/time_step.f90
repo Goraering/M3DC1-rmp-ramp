@@ -88,6 +88,7 @@ subroutine onestep
   use transport_coefficients
   use particles
   use boundary_conditions
+  use rmp, only: ramp_up_value
 
   implicit none
 
@@ -95,6 +96,7 @@ subroutine onestep
   logical, save :: first_time = .true.
 
   real :: tstart, tend
+  real :: ramp0, ramp1
 
 #ifdef USE3D
   integer :: icount, maxiter
@@ -122,6 +124,22 @@ subroutine onestep
 
   ! start of loop to repeat timestep if max iterations exceeded in 3D
   do irepeat = 1, max_repeat
+
+    ! Scale of the external fields over this step (redone if dt is reduced).
+    ! The fields are applied at the implicit time level, and their change
+    ! ext_dscale drives the induction term in ludefphi_n.
+    if(iread_ramp_up.eq.1) then
+       ramp0 = ramp_up_value(time)
+       ramp1 = ramp_up_value(time + dt)
+       ! The matrices and source vectors hold the scale: rebuild them while it
+       ! changes, and once more after it stops.
+       ! shortcut: rebuilds everything, though with linear=1 only the source
+       ! vectors change; assemble those separately if linear ramps are too slow
+       if(ramp1.ne.ramp0 .or. ext_dscale.ne.0.) calc_matrices = 1
+       ext_scale = ramp0 + thimp*(ramp1 - ramp0)
+       ext_dscale = ramp1 - ramp0
+       if(myrank.eq.0) print *, ' External field scale: ', ramp1
+    end if
 
     ! calculate matrices for time advance
     if(calc_matrices.eq.1) then
@@ -187,6 +205,7 @@ subroutine onestep
 
 
   time = time + dt
+  if(iread_ramp_up.eq.1) ext_scale = ramp1   ! diagnostics and output are at the new time
   dtold = dt
   if(ntime.gt.1 .and. linear.eq.0) call variable_timestep
 

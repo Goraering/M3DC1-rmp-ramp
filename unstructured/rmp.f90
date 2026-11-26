@@ -21,6 +21,50 @@ module rmp
 contains
 
 !==============================================================================
+! ramp_up_value
+! ~~~~~~~~~~~~~
+! Factor multiplying the external fields at time t when iread_ramp_up=1.
+! ramp_up.pts holds one "time value" pair per row (time in normalized units;
+! value=1 is the field as read).  Rows are joined by straight lines, and the
+! factor is held constant before the first row and after the last.
+!==============================================================================
+real function ramp_up_value(t)
+  use basic, only: myrank
+  use read_ascii, only: read_ascii_column
+
+  implicit none
+
+  real, intent(in) :: t
+
+  real, allocatable, save :: tr(:), vr(:)
+  integer, save :: nr = 0
+  integer :: i
+
+  if(.not.allocated(vr)) then
+     call read_ascii_column('ramp_up.pts', tr, nr, icol=1)
+     if(nr.gt.0) call read_ascii_column('ramp_up.pts', vr, nr, icol=2)
+     if(nr.le.0) then
+        if(myrank.eq.0) print *, 'Error: could not read ramp_up.pts'
+        call safestop(59)
+     end if
+     if(any(tr(2:nr).lt.tr(1:nr-1))) then
+        if(myrank.eq.0) print *, &
+             'Error: times in ramp_up.pts must not decrease (blank rows read as 0 0)'
+        call safestop(59)
+     end if
+  end if
+
+  if(t.le.tr(1)) then
+     ramp_up_value = vr(1)
+  else if(t.ge.tr(nr)) then
+     ramp_up_value = vr(nr)
+  else
+     i = count(tr.le.t)     ! tr(i) <= t < tr(i+1)
+     ramp_up_value = vr(i) + (vr(i+1) - vr(i))*(t - tr(i))/(tr(i+1) - tr(i))
+  end if
+end function ramp_up_value
+
+!==============================================================================
 subroutine rmp_per(ilin)
   use basic
   use arrays

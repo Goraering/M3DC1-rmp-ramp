@@ -207,6 +207,7 @@ module basic
   integer :: iwave    ! which wave to initialize in wave prop. equilibrium
   integer :: irmp     ! 1 = read rmp coil/currents from rmp_coil.dat, rmp_current.dat
   integer :: iread_ext_field
+  integer :: iread_ramp_up ! 1 = scale external fields in time using ramp_up.pts
   integer :: isample_ext_field
   integer :: isample_ext_field_pol
 
@@ -499,6 +500,10 @@ module basic
        gbound
 
   logical :: use_external_fields = .false.
+
+  ! The external fields are stored unscaled.  ext_scale is the factor applied
+  ! to them, and ext_dscale is its change over the current time step.
+  real :: ext_scale = 1., ext_dscale = 0.
 
   ! magnetic diagnostics
   real :: psimin            ! flux value at magnetic axis

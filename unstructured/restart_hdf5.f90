@@ -270,6 +270,12 @@ contains
     ! Read Fields
     if(myrank.eq.0 .and. iprint.ge.1) print *, 'Reading fields from time step', ntime
 
+    ! With iread_ramp_up=1 the file holds the external fields as scaled at the
+    ! time of output (possibly zero), so recalculate the unscaled ones instead
+    ! of reading them.  This is done before the plasma fields are read because
+    ! calculate_external_fields also touches those.
+    if(iread_ramp_up.eq.1) call rmp_per(1)
+
     call read_fields(time_id, 0, error)
 
     call h5gclose_f(time_id, error)
@@ -432,7 +438,7 @@ contains
        end if
     end if
 
-    if (extsubtract_in.eq.1) then
+    if (extsubtract_in.eq.1 .and. iread_ramp_up.eq.0) then
        call h5r_read_field(group_id, "psi_ext", psi_ext, nelms, error)
        call h5r_read_field(group_id,   "I_ext",  bz_ext, nelms, error)
        call h5r_read_field(group_id,   "f_ext",  bf_ext, nelms, error)       

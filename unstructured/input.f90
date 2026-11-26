@@ -609,6 +609,9 @@ subroutine set_defaults
 
   call add_var_int("iread_ext_field", iread_ext_field, 0, &
        "1: Read external field", eq_grp)
+  call add_var_int("iread_ramp_up", iread_ramp_up, 0, &
+       "1: Scale external fields in time by (time, value) pairs in ramp_up.pts", &
+       eq_grp)
   call add_var_int("isample_ext_field", isample_ext_field, 1, &
        "Factor to down-sample external field data toroidally", eq_grp)
   call add_var_int("isample_ext_field_pol", isample_ext_field_pol, 1, &
@@ -1722,6 +1725,15 @@ subroutine validate_input
         if(myrank.eq.0) print *, 'Error: with no external fields, set extsubtract=0'
         call safestop(1)
      end if
+  end if
+
+  ! The ramp needs the external fields kept apart from the solution, and its
+  ! induction term is only implemented for the Crank-Nicholson time advance
+  if(iread_ramp_up.eq.1 .and. (extsubtract.ne.1 &
+       .or. itime_independent.eq.1 .or. integrator.eq.1)) then
+     if(myrank.eq.0) print *, 'Error: iread_ramp_up=1 requires extsubtract=1, ', &
+          'itime_independent=0, and integrator=0'
+     call safestop(1)
   end if
 
 
