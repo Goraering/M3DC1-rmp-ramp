@@ -5683,7 +5683,18 @@ subroutine ludefall(ivel_def, idens_def, ipres_def, ipressplit_def,  ifield_def)
      ! add element's contribution to matrices
      if(myrank.eq.0 .and. itimer.eq.1) call second(tstart)
      if(ivel_def.eq.1) call ludefvel_n(itri)
-     if(ifield_def.eq.1) call ludefphi_n(itri)
+     if(ifield_def.eq.1) then
+        ! The field advance takes the plasma field at its own time level,
+        ! so it gets the external fields with the factors of that level
+        ! (see ext_scale_phi in M3Dmodules.f90 and ludefall in ludef_t.f90)
+        if(ext_scale_phi.ne.ext_scale .or. ext_scale_phi_f.ne.ext_scale_f) then
+           call rescale_external_fields(itri, ext_scale_phi, ext_scale_phi_f)
+           call ludefphi_n(itri)
+           call rescale_external_fields(itri, ext_scale, ext_scale_f)
+        else
+           call ludefphi_n(itri)
+        end if
+     end if
      if(idens_def.eq.1) call ludefden_n(itri)
      if(irunaway.gt.0) call ludefnre_n(itri)
      if(ipres_def.eq.1 .or. ipressplit_def.eq.1) call ludefpres_n(itri)

@@ -1135,7 +1135,7 @@ subroutine output_fields(time_group_id, equilibrium, error)
         do i=1, nelms
            call calcavector(i, bf_ext, dum2(:,i))
         end do
-        dum = dum + ext_scale*dum2
+        dum = dum + ext_scale_f*dum2
         deallocate(dum2)
      end if
      call output_field(group_id, "f", real(dum), coeffs_per_element, &
@@ -1163,7 +1163,7 @@ subroutine output_fields(time_group_id, equilibrium, error)
         do i=1, nelms
            call calcavector(i, bfp_ext, dum2(:,i))
         end do
-        dum = dum + ext_scale*dum2
+        dum = dum + ext_scale_f*dum2
         deallocate(dum2)
      end if
      call output_field(group_id, "fp", real(dum), coeffs_per_element, &
@@ -1230,8 +1230,8 @@ subroutine output_fields(time_group_id, equilibrium, error)
   if(use_external_fields) then
      call write_field(group_id, "psi_ext", psi_ext, nelms, error, scale=ext_scale)
      call write_field(group_id, "I_ext", bz_ext, nelms, error, scale=ext_scale)
-     call write_field(group_id, "f_ext", bf_ext, nelms, error, scale=ext_scale)
-     call write_field(group_id, "fp_ext", bfp_ext, nelms, error, scale=ext_scale)
+     call write_field(group_id, "f_ext", bf_ext, nelms, error, scale=ext_scale_f)
+     call write_field(group_id, "fp_ext", bfp_ext, nelms, error, scale=ext_scale_f)
   endif
 
   if(ikprad.ne.0) then

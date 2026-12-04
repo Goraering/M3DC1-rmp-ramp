@@ -501,9 +501,21 @@ module basic
 
   logical :: use_external_fields = .false.
 
-  ! The external fields are stored unscaled.  ext_scale is the factor applied
-  ! to them, and ext_dscale is its change over the current time step.
-  real :: ext_scale = 1., ext_dscale = 0.
+  ! The external fields are stored unscaled, and a factor is applied where
+  ! they are evaluated.  While the factor changes during a time step
+  ! (iread_ramp_up=1), each advance takes it at the time level at which that
+  ! advance takes the plasma field, because the two nearly cancel wherever the
+  ! plasma screens the external field (the levels are set in onestep):
+  !   ext_scale,     ext_scale_f     : factor of psi_ext and I_ext, and of
+  !                                    f_ext and f'_ext, in define_fields.
+  !                                    Used by the velocity, density and
+  !                                    pressure advances, diagnostics, output.
+  !   ext_scale_phi, ext_scale_phi_f : the same two factors in the field
+  !                                    advance (ludefphi_n).
+  ! ext_dscale is the change of the factor over the current time step.
+  real :: ext_scale = 1., ext_scale_f = 1.
+  real :: ext_scale_phi = 1., ext_scale_phi_f = 1.
+  real :: ext_dscale = 0.
 
   ! magnetic diagnostics
   real :: psimin            ! flux value at magnetic axis

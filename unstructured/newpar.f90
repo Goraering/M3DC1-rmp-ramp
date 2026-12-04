@@ -274,7 +274,12 @@ Program Reducedquintic
   end if
 
   ! scale of the external fields at the starting time
-  if(iread_ramp_up.eq.1) ext_scale = ramp_up_value(time)
+  if(iread_ramp_up.eq.1) then
+     ext_scale = ramp_up_value(time)
+     ext_scale_f = ext_scale
+     ext_scale_phi = ext_scale
+     ext_scale_phi_f = ext_scale
+  end if
 
   ntime0 = ntime
   vloop0 = vloop

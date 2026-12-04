@@ -622,6 +622,50 @@ contains
   end subroutine eval_ops
 
   !=====================================================
+  ! rescale_external_fields
+  ! -----------------------
+  !
+  ! Re-evaluates the external fields of element itri with
+  ! the factors scale (psi_ext, I_ext) and scale_f (f_ext,
+  ! f'_ext) in place of the ones define_fields applied,
+  ! and updates the sums that contain them.
+  !
+  ! define_fields must already have been called for this
+  ! element with FIELD_PSI and FIELD_I.  b2i79 (1/B^2) is
+  ! left as define_fields calculated it: the change of
+  ! the factor within one time step alters it negligibly.
+  !=====================================================
+  subroutine rescale_external_fields(itri, scale, scale_f)
+    use basic
+    use arrays
+
+    implicit none
+
+    integer, intent(in) :: itri
+    real, intent(in) :: scale, scale_f
+
+    if(.not.use_external_fields) return
+
+    call eval_ops(itri, psi_ext, psx79, rfac)
+    psx79 = psx79*scale
+    pstx79 = pst79 + psx79
+
+    call eval_ops(itri, bz_ext, bzx79, rfac)
+    bzx79 = bzx79*scale
+    bztx79 = bzt79 + bzx79
+
+#if defined(USECOMPLEX) || defined(USE3D)
+    call eval_ops(itri, bf_ext, bfx79, rfac)
+    call eval_ops(itri, bfp_ext, bfpx79, rfac)
+    bfx79 = bfx79*scale_f
+    bfpx79 = bfpx79*scale_f
+    bftx79 = bft79 + bfx79
+    bfptx79 = bfpt79 + bfpx79
+#endif
+
+  end subroutine rescale_external_fields
+
+  !=====================================================
   ! define_fields
   !=====================================================
   subroutine define_fields(itri, fieldi, gdef, ilin, ieqs)
@@ -837,8 +881,8 @@ contains
 #if defined(USECOMPLEX) || defined(USE3D)
           call eval_ops(itri, bf_ext, bfx79, rfac)
           call eval_ops(itri, bfp_ext, bfpx79, rfac)
-          bfx79 = bfx79*ext_scale
-          bfpx79 = bfpx79*ext_scale
+          bfx79 = bfx79*ext_scale_f
+          bfpx79 = bfpx79*ext_scale_f
 #endif
        else
           bzx79 = 0.
