@@ -1129,6 +1129,7 @@ call PetscLogStagePop(jer)
      ! Inculde density terms
      if(idens.eq.1) then
         call matvecmult(rp42_mat,den_vec,temp2)
+        call mult(temp2, -1.)
         call add(temp, temp2)
         call matvecmult(qp42_mat,denold_vec,temp2)
         call add(temp, temp2)
@@ -1334,6 +1335,7 @@ call PetscLogStagePop(jer)
         call add(b1_phi, b2_phi)
 #else
         call matvecmult(r42_mat,ne_vec,b2_phi)
+        call mult(b2_phi, -1.)
         call add(b1_phi, b2_phi)
         call matvecmult(q42_mat,neold_vec,b2_phi)
         call add(b1_phi, b2_phi)
@@ -1470,12 +1472,13 @@ call PetscLogStagePop(jer)
         if(idens.eq.1) then
 #ifdef USEPARTICLES
            call matvecmult(r42_mat,densmooth_vec,b2_phi)
-           call mult(b1_phi,-1.)
+           call mult(b2_phi,-1.)
            call add(b1_phi, b2_phi)
            call matvecmult(q42_mat,densmooth_vec,b2_phi)
            call add(b1_phi, b2_phi)
 #else
            call matvecmult(r42_mat,den_vec,b2_phi)
+           call mult(b2_phi, -1.)
            call add(b1_phi, b2_phi)
            call matvecmult(q42_mat,denold_vec,b2_phi)
            call add(b1_phi, b2_phi)
