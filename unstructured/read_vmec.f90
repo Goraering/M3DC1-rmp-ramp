@@ -564,37 +564,37 @@ contains
     integer, intent(in) :: n
     real, intent(inout) :: quad(2, n)
     integer :: i, k, iter
-    real :: x, f, df, dx
-    real :: p0(n+1), p1(n+1), tmp(n+1)
-  
-    p0 = 0.
-    p1 = 0.
-    tmp = 0.
-   
-    p0(1) = 1.
-    p1(1:2) = [1., 0.]
-   
-    do k = 2, n
-      tmp(1:k+1) = ((2*k-1)*p1(1:k+1)-(k-1)*[0., 0.,p0(1:k-1)])/k
-      p0 = p1; p1 = tmp
-    end do
+    real :: x, df, dx
+    real :: p0, p1, p2
+
     do i = 1, n
       x = cos(pi*(i-0.25)/(n+0.5))
       do iter = 1, 10
-        f = p1(1); df = 0.
-        do k = 2, size(p1)
-          df = f + x*df
-          f  = p1(k) + x * f
+        p0 = 1.
+        p1 = x
+        do k = 2, n
+           p2 = ((2*k-1)*x*p1-(k-1)*p0)/k
+           p0 = p1
+           p1 = p2
         end do
-        dx =  f / df
-        x = x - dx
+
+        df = n*(x*p1-p0)/(x**2-1.)
+        dx = p1/df
         if (abs(dx) .lt. 10.*epsilon(dx)) exit
+        
+        x = x - dx
+
       end do
+
+      if (iter.gt.10) then
+        print *, 'gaussquad: failed to converge for n, i = ', n, i
+        call safestop(5)
+      end if
       quad(1,i) = x
       quad(2,i) = 2./((1.-x**2)*df**2)
     end do
 
-  end subroutine gaussquad 
+  end subroutine gaussquad
 
   subroutine bloat_domain(myrank)
     use math
