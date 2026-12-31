@@ -30,6 +30,7 @@ Program Reducedquintic
   use hypervisc
   use runaway_advection
   use signal_handler
+  use rmp, only: ramp_up_value
 #ifdef _OPENACC
   use openacc
 #endif
@@ -270,6 +271,14 @@ Program Reducedquintic
 
   if(irestart.ne.0) then
      call hdf5_reconcile_version(version_in, ier)
+  end if
+
+  ! scale of the external fields at the starting time
+  if(iread_ramp_up.eq.1) then
+     ext_scale = ramp_up_value(time)
+     ext_scale_f = ext_scale
+     ext_scale_phi = ext_scale
+     ext_scale_phi_f = ext_scale
   end if
 
   ntime0 = ntime

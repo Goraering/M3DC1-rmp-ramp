@@ -5039,7 +5039,19 @@ subroutine ludefall(ivel_def, idens_def, ipres_def, ipressplit_def,  ifield_def)
      ! add element's contribution to matrices
      if(myrank.eq.0 .and. itimer.eq.1) call second(tstart)
      if(ivel_def.eq.1) call ludefvel_n(itri)
-     if(ifield_def.eq.1) call ludefphi_n(itri)
+     if(ifield_def.eq.1) then
+        ! The field advance takes the plasma field at its own time level,
+        ! so it gets the external fields with the factors of that level
+        ! (see ext_scale_phi in M3Dmodules.f90).  They differ from the ones
+        ! define_fields applied only while iread_ramp_up changes the factor.
+        if(ext_scale_phi.ne.ext_scale .or. ext_scale_phi_f.ne.ext_scale_f) then
+           call rescale_external_fields(itri, ext_scale_phi, ext_scale_phi_f)
+           call ludefphi_n(itri)
+           call rescale_external_fields(itri, ext_scale, ext_scale_f)
+        else
+           call ludefphi_n(itri)
+        end if
+     end if
      if(idens_def.eq.1) call ludefden_n(itri)
      if(irunaway.gt.0) call ludefnre_n(itri)
      if(ipres_def.eq.1 .or. ipressplit_def.eq.1) call ludefpres_n(itri)
@@ -5370,13 +5382,14 @@ subroutine ludefphi_n(itri)
   use time_step
   use model
   use boundary_conditions
+  use metricterms_new, only: b1psi, b2b
 
   implicit none
 
   integer, intent(in) :: itri
 
   integer :: i, j, k, izone
-  
+
   vectype, dimension(dofs_per_element,dofs_per_element,num_fields) :: ss, dd
   vectype, dimension(dofs_per_element,dofs_per_element) :: r_bf, q_bf
   vectype, dimension(dofs_per_element) :: q4
@@ -5525,7 +5538,24 @@ subroutine ludefphi_n(itri)
      else if(ieq(k).eq.bf_i .and. imp_bf.eq.1) then
         call bf_equation_nolin(mu79,q4)
      end if
-    
+
+     ! Induction by the time-varying external field.  With B = B_plasma +
+     ! ext_scale(t)*B_ext, Faraday's law for the plasma part gains
+     !   -d(ext_scale)/dt * psi_ext  in the flux equation, and
+     !   -d(ext_scale)/dt * I_ext    in the axial field equation,
+     ! which over one step is -ext_dscale times the time-derivative operator
+     ! acting on the unscaled external field.  (The electron mass part of that
+     ! operator acts on J_ext, which is zero for a vacuum field.)
+     if(ext_dscale.ne.0. .and. izone.ne.ZONE_VACUUM .and. .not.surface_int) then
+        if(ieq(k).eq.psi_i) then
+           call eval_ops(itri, psi_ext, tm79, rfac)
+           q4 = q4 - ext_dscale*b1psi(mu79,tm79)
+        else if(ieq(k).eq.bz_i .and. numvar.ge.2) then
+           call eval_ops(itri, bz_ext, tm79, rfac)
+           q4 = q4 - ext_dscale*b2b(mu79,tm79)
+        end if
+     end if
+
      ! If electron pressure equation is not included,
      ! terms that should multiply pe will instead multiply p
      ! so we multiply these terms my pefac

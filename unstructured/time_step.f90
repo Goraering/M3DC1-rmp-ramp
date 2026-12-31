@@ -88,6 +88,7 @@ subroutine onestep
   use transport_coefficients
   use particles
   use boundary_conditions
+  use rmp, only: ramp_up_value
 
   implicit none
 
@@ -95,6 +96,8 @@ subroutine onestep
   logical, save :: first_time = .true.
 
   real :: tstart, tend
+  real :: ramp0, ramp1
+  real :: th_vel, th_vel_f, th_phi, th_phi_f
 
 #ifdef USE3D
   integer :: icount, maxiter
@@ -122,6 +125,56 @@ subroutine onestep
 
   ! start of loop to repeat timestep if max iterations exceeded in 3D
   do irepeat = 1, max_repeat
+
+    ! Scale of the external fields over this step (redone if dt is reduced).
+    ! Its change ext_dscale drives the induction term in ludefphi_n.
+    if(iread_ramp_up.eq.1) then
+       ramp0 = ramp_up_value(time)
+       ramp1 = ramp_up_value(time + dt)
+       ! The matrices and source vectors hold the scale: rebuild them while it
+       ! changes, and once more after it stops.
+       ! shortcut: rebuilds everything, though with linear=1 only the source
+       ! vectors change; assemble those separately if linear ramps are too slow
+       if(ramp1.ne.ramp0 .or. ext_dscale.ne.0.) calc_matrices = 1
+       ext_dscale = ramp1 - ramp0
+
+       ! Where the plasma screens the external field the two nearly cancel,
+       ! so each advance must take the factor at the time level (th, as a
+       ! fraction of the step) at which it takes the plasma field in the
+       ! terms that hold both.  The levels below repeat the implicitness of
+       ! those terms in ludef_t.f90, and must be kept in step with it.
+
+       ! JxB in the velocity equations: psi and I are taken at thimp, or at
+       ! the old time level with the split step (advfield=1); f' at thimp_bf
+       if(isplitstep.ge.1) then
+          th_vel = 0.
+       else
+          th_vel = thimp
+       end if
+       if(imp_bf.eq.1 .and. isplitstep.eq.0) then
+          th_vel_f = thimp
+       else
+          th_vel_f = 0.
+       end if
+
+       ! VxB in the field equations: psi and I at thimpb, f' at thimp_bf
+       if(imp_mod.eq.0) then
+          th_phi = thimp
+       else
+          th_phi = 1.
+       end if
+       if(imp_bf.eq.1) then
+          th_phi_f = thimp
+       else
+          th_phi_f = 0.
+       end if
+
+       ext_scale       = ramp0 + th_vel  *ext_dscale
+       ext_scale_f     = ramp0 + th_vel_f*ext_dscale
+       ext_scale_phi   = ramp0 + th_phi  *ext_dscale
+       ext_scale_phi_f = ramp0 + th_phi_f*ext_dscale
+       if(myrank.eq.0) print *, ' External field scale: ', ramp1
+    end if
 
     ! calculate matrices for time advance
     if(calc_matrices.eq.1) then
@@ -187,6 +240,13 @@ subroutine onestep
 
 
   time = time + dt
+  if(iread_ramp_up.eq.1) then
+     ! diagnostics and output are at the new time
+     ext_scale = ramp1
+     ext_scale_f = ramp1
+     ext_scale_phi = ramp1
+     ext_scale_phi_f = ramp1
+  end if
   dtold = dt
   if(ntime.gt.1 .and. linear.eq.0) call variable_timestep
 
